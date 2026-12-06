@@ -8,6 +8,7 @@ import com.npcdialogue.util.DialogueUtils;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Actor;
 import net.runelite.api.Client;
+import net.runelite.api.MenuAction;
 import net.runelite.api.NPC;
 import net.runelite.api.events.*;
 import net.runelite.api.gameval.InterfaceID;
@@ -80,6 +81,11 @@ public class DialoguePlugin extends Plugin {
         }
     }
 
+    private boolean isDialogueVisible() {
+        return client.getWidget(InterfaceID.ChatLeft.UNIVERSE) != null
+            || client.getWidget(InterfaceID.ChatRight.UNIVERSE) != null;
+    }
+
     /**
      * Finds NPC based on name, interaction and stored Actor
      */
@@ -139,6 +145,14 @@ public class DialoguePlugin extends Plugin {
 
     @Subscribe
     public void onMenuOptionClicked(MenuOptionClicked event) {
+        if (event.getMenuAction() == MenuAction.WIDGET_CONTINUE
+            && config.holdUntilChunksPlayed()
+            && overheadService.hasUpcomingChunks()
+            && isDialogueVisible()) {
+            event.consume();
+            return;
+        }
+
         switch (event.getMenuAction()) {
             case WIDGET_TARGET_ON_NPC:
             case NPC_FIRST_OPTION:
@@ -168,12 +182,18 @@ public class DialoguePlugin extends Plugin {
     }
 
     @Subscribe
+    public void onClientTick(ClientTick event) {
+        overheadService.onClientTick();
+    }
+
+    @Subscribe
     public void onGameStateChanged(GameStateChanged gameStateChanged) {
         switch (gameStateChanged.getGameState()) {
             case CONNECTION_LOST:
             case HOPPING:
             case LOGIN_SCREEN:
                 lastInteractedActor = null;
+                overheadService.clear();
                 break;
             default:
                 break;

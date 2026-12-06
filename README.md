@@ -9,7 +9,7 @@ Visual NPC Dialogue shows NPC and Player dialogue overhead and in the chatbox.
 - Toggle NPC / Player dialogue in the chatbox and overhead
 - Configure chatbox name and message colors independently
 - Set separate overhead colors for NPCs and Player
-- Adjust how long overhead text stays visible, and optionally truncate long lines
+- Adjust how long overhead text stays visible, and optionally play long lines in timed chunks, with a gap, a flashing "more to come" indicator and an option to hold the dialogue until every chunk has shown
 - Disable features during cutscenes (enabled by default)
 - Exclude NPCs by name in a list, with wildcard support
 - NPC [suffixes](https://oldschool.runescape.wiki/w/Suffixes) are omitted from chatbox dialogue
