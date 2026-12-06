@@ -3,7 +3,9 @@ package com.npcdialogue;
 import com.google.inject.Provides;
 import com.npcdialogue.model.Dialogue;
 import com.npcdialogue.service.ChatboxService;
+import com.npcdialogue.service.HighlightService;
 import com.npcdialogue.service.OverheadService;
+import com.npcdialogue.util.ConversationHistory;
 import com.npcdialogue.util.DialogueUtils;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Actor;
@@ -12,13 +14,19 @@ import net.runelite.api.MenuAction;
 import net.runelite.api.NPC;
 import net.runelite.api.events.*;
 import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.widgets.Widget;
+import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
+import net.runelite.client.config.Keybind;
 import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.input.KeyManager;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.util.HotkeyListener;
 import net.runelite.client.util.Text;
 
+import java.util.function.Supplier;
 import javax.inject.Inject;
 
 import static net.runelite.api.gameval.VarbitID.CUTSCENE_STATUS;
@@ -36,12 +44,81 @@ public class DialoguePlugin extends Plugin {
     @Inject private DialogueConfig config;
     @Inject private ChatboxService chatboxService;
     @Inject private OverheadService overheadService;
+    @Inject private HighlightService highlightService;
+    @Inject private KeyManager keyManager;
+    @Inject private ClientThread clientThread;
 
     private NPC lastInteractedActor = null;
+    private final ConversationHistory history = new ConversationHistory();
+
+    // Hotkeys fire on the AWT thread, so each hops onto the client thread before touching the game
+    private final HotkeyListener previousHotkey = replayHotkey(() -> config.replayPreviousKey(), history::previous);
+    private final HotkeyListener nextHotkey = replayHotkey(() -> config.replayNextKey(), history::next);
+    private final HotkeyListener currentHotkey = replayHotkey(() -> config.replayCurrentKey(), history::current);
 
     @Provides
     DialogueConfig provideConfig(ConfigManager configManager) {
         return configManager.getConfig(DialogueConfig.class);
+    }
+
+    @Override
+    protected void startUp() {
+        keyManager.registerKeyListener(previousHotkey);
+        keyManager.registerKeyListener(nextHotkey);
+        keyManager.registerKeyListener(currentHotkey);
+
+        // Containers that loaded before the plugin started will not fire a change event
+        clientThread.invokeLater(() -> {
+            for (int containerId : new int[] { InventoryID.INV, InventoryID.WORN, InventoryID.BANK }) {
+                highlightService.refresh(containerId, client.getItemContainer(containerId));
+            }
+        });
+    }
+
+    @Override
+    protected void shutDown() {
+        keyManager.unregisterKeyListener(previousHotkey);
+        keyManager.unregisterKeyListener(nextHotkey);
+        keyManager.unregisterKeyListener(currentHotkey);
+
+        clientThread.invoke(overheadService::clear);
+        highlightService.clear();
+        history.clear();
+        lastInteractedActor = null;
+    }
+
+    private HotkeyListener replayHotkey(Supplier<Keybind> keybind, Supplier<Dialogue> line) {
+        return new HotkeyListener(keybind) {
+            @Override
+            public void hotkeyPressed() {
+                clientThread.invoke(() -> replay(line.get()));
+            }
+        };
+    }
+
+    /**
+     * Shows an earlier line again, above the speaker where possible and in the chatbox otherwise.
+     * Replays are not recorded, so they never move the history.
+     */
+    private void replay(Dialogue dialogue) {
+        if (dialogue == null) {
+            return;
+        }
+
+        if (dialogue.getType() == Dialogue.Type.PLAYER && config.displayOverheadPlayerDialogue()) {
+            overheadService.setOverheadTextPlayer(dialogue, true);
+            return;
+        }
+
+        if (dialogue.getType() == Dialogue.Type.NPC && config.displayOverheadNpcDialogue()) {
+            NPC actor = findActor(dialogue.getName());
+            if (actor != null) {
+                overheadService.setOverheadTextNpc(actor, dialogue, true);
+                return;
+            }
+        }
+
+        chatboxService.addDialogMessage(dialogue);
     }
 
     /**
@@ -52,6 +129,7 @@ public class DialoguePlugin extends Plugin {
         if (DialogueUtils.isIgnoredActor(config.ignoredNPCs(), dialogue.getName())) {
             return;
         }
+        history.record(dialogue);
         displayDialogue(dialogue);
     }
 
@@ -61,7 +139,7 @@ public class DialoguePlugin extends Plugin {
                 chatboxService.addDialogMessage(dialogue);
             }
             if (config.displayOverheadPlayerDialogue()) {
-                overheadService.setOverheadTextPlayer(dialogue);
+                overheadService.setOverheadTextPlayer(dialogue, false);
             }
         }
 
@@ -76,7 +154,7 @@ public class DialoguePlugin extends Plugin {
                     return;
                 }
                 lastInteractedActor = actor;
-                overheadService.setOverheadTextNpc(actor, dialogue);
+                overheadService.setOverheadTextNpc(actor, dialogue, false);
             }
         }
     }
@@ -182,6 +260,11 @@ public class DialoguePlugin extends Plugin {
     }
 
     @Subscribe
+    public void onItemContainerChanged(ItemContainerChanged event) {
+        highlightService.refresh(event.getContainerId(), event.getItemContainer());
+    }
+
+    @Subscribe
     public void onClientTick(ClientTick event) {
         overheadService.onClientTick();
     }
@@ -194,6 +277,8 @@ public class DialoguePlugin extends Plugin {
             case LOGIN_SCREEN:
                 lastInteractedActor = null;
                 overheadService.clear();
+                highlightService.clear();
+                history.clear();
                 break;
             default:
                 break;

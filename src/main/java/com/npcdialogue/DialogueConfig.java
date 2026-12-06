@@ -214,6 +214,91 @@ public interface DialogueConfig extends Config {
     }
 
     @ConfigSection(
+            name = "Highlights",
+            description = "Colour names mentioned in dialogue",
+            position = 450,
+            closedByDefault = true
+    )
+    String SECTION_HIGHLIGHTS = "highlights";
+
+    @Alpha
+    @ConfigItem(
+        keyName = "highlightNpcColor",
+        name = "NPC name colour",
+        description = "Colour for the names of NPCs nearby, in the chatbox and overhead<br>Leave unset to use the normal text colour",
+        section = SECTION_HIGHLIGHTS,
+        position = 451
+    )
+    default Color highlightNpcColor() {
+        return null;
+    }
+
+    @Alpha
+    @ConfigItem(
+        keyName = "highlightItemColor",
+        name = "Item name colour",
+        description = "Colour for items in your inventory, equipment and bank, in the chatbox and overhead<br>Leave unset to use the normal text colour",
+        section = SECTION_HIGHLIGHTS,
+        position = 452
+    )
+    default Color highlightItemColor() {
+        return null;
+    }
+
+    @Alpha
+    @ConfigItem(
+        keyName = "highlightOtherColor",
+        name = "Place / other name colour",
+        description = "Colour for other capitalised names in the middle of a sentence, such as places like Varrock<br>Names starting a sentence are skipped unless they are two or more words<br>Leave unset to use the normal text colour",
+        section = SECTION_HIGHLIGHTS,
+        position = 453
+    )
+    default Color highlightOtherColor() {
+        return null;
+    }
+
+    @ConfigSection(
+            name = "Replay",
+            description = "Hotkeys to read dialogue again",
+            position = 480,
+            closedByDefault = true
+    )
+    String SECTION_REPLAY = "replay";
+
+    @ConfigItem(
+        keyName = "replayPreviousKey",
+        name = "Previous line",
+        description = "Show the line before this one in the conversation<br>Use a modifier such as Ctrl or Alt, or the key will also type into the chat",
+        section = SECTION_REPLAY,
+        position = 481
+    )
+    default Keybind replayPreviousKey() {
+        return Keybind.NOT_SET;
+    }
+
+    @ConfigItem(
+        keyName = "replayNextKey",
+        name = "Next line",
+        description = "Show the line after this one in the conversation<br>Use a modifier such as Ctrl or Alt, or the key will also type into the chat",
+        section = SECTION_REPLAY,
+        position = 482
+    )
+    default Keybind replayNextKey() {
+        return Keybind.NOT_SET;
+    }
+
+    @ConfigItem(
+        keyName = "replayCurrentKey",
+        name = "Replay line",
+        description = "Show the current line again<br>Use a modifier such as Ctrl or Alt, or the key will also type into the chat",
+        section = SECTION_REPLAY,
+        position = 483
+    )
+    default Keybind replayCurrentKey() {
+        return Keybind.NOT_SET;
+    }
+
+    @ConfigSection(
             name = "Ignore List",
             description = "NPCs to leave out",
             position = 500,
