@@ -39,8 +39,10 @@ public final class NameHighlighter {
 
     private static final String BOUNDARY_BEFORE = "(?<![\\p{L}\\p{N}])";
     private static final String BOUNDARY_AFTER = "(?![\\p{L}\\p{N}])";
+    // A trailing possessive is part of the highlight, so "Daimon's Crater" is one name
+    private static final String POSSESSIVE = "(?:['’]s)?";
     // A capitalised word such as "Varrock" or "Ak-Haranu", but not "HELLO". Matches under MIN_NAME_LENGTH are dropped.
-    private static final String CAPITALISED_WORD = "\\p{Lu}\\p{Ll}+(?:-\\p{L}+)*";
+    private static final String CAPITALISED_WORD = "\\p{Lu}\\p{Ll}+(?:-\\p{L}+)*" + POSSESSIVE;
     private static final Pattern CAPITALISED_RUN = Pattern.compile(
         BOUNDARY_BEFORE + CAPITALISED_WORD + "(?: " + CAPITALISED_WORD + ")*" + BOUNDARY_AFTER);
 
@@ -140,7 +142,7 @@ public final class NameHighlighter {
         }
 
         String alternation = candidates.stream().map(Pattern::quote).collect(Collectors.joining("|"));
-        Pattern pattern = Pattern.compile(BOUNDARY_BEFORE + "(?:" + alternation + ")" + BOUNDARY_AFTER, flags);
+        Pattern pattern = Pattern.compile(BOUNDARY_BEFORE + "(?:" + alternation + ")" + POSSESSIVE + BOUNDARY_AFTER, flags);
 
         Matcher matcher = pattern.matcher(text);
         while (matcher.find()) {

@@ -63,9 +63,9 @@ public class NameHighlighterTest {
     }
 
     @Test
-    public void possessiveStillMatchesTheName() {
+    public void possessiveIsPartOfTheName() {
         assertEquals(
-            Arrays.asList("[NPC:Aubury]", "'s shop"),
+            Arrays.asList("[NPC:Aubury's]", " shop"),
             describe(NameHighlighter.segment("Aubury's shop", Collections.singletonList("Aubury"), NONE))
         );
     }
@@ -144,10 +144,22 @@ public class NameHighlighterTest {
     }
 
     @Test
-    public void otherNamesStopBeforeAPossessive() {
+    public void otherNamesIncludeAPossessive() {
         assertEquals(
-            Arrays.asList("Go to ", "[OTHER:Aubury]", "'s shop"),
+            Arrays.asList("Go to ", "[OTHER:Aubury's]", " shop"),
             describe(NameHighlighter.segment("Go to Aubury's shop", NONE, NONE, true))
+        );
+    }
+
+    @Test
+    public void possessiveStaysInsideARunOfWords() {
+        assertEquals(
+            Arrays.asList("Meet me in ", "[OTHER:Daimon's Crater]", " if you would like"),
+            describe(NameHighlighter.segment("Meet me in Daimon's Crater if you would like", NONE, NONE, true))
+        );
+        assertEquals(
+            Arrays.asList("Meet me in ", "[OTHER:Daimon’s Crater]", " if you would like"),
+            describe(NameHighlighter.segment("Meet me in Daimon’s Crater if you would like", NONE, NONE, true))
         );
     }
 

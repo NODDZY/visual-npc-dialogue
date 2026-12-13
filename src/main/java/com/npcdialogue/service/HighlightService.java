@@ -70,24 +70,31 @@ public class HighlightService {
      * Split text into plain and highlighted segments
      */
     public List<Segment> segments(String text) {
-        Set<String> npcs = config.highlightNpcColor() == null ? Collections.emptySet() : nearbyNpcNames();
-        Set<String> items = config.highlightItemColor() == null ? Collections.emptySet() : allItemNames();
+        Set<String> npcs = colourFor(Category.NPC) == null ? Collections.emptySet() : nearbyNpcNames();
+        Set<String> items = colourFor(Category.ITEM) == null ? Collections.emptySet() : allItemNames();
 
-        return NameHighlighter.segment(text, npcs, items, config.highlightOtherColor() != null);
+        return NameHighlighter.segment(text, npcs, items, colourFor(Category.OTHER) != null);
     }
 
     /**
-     * @return The colour set for a category, or null when unset so the normal text colour is used
+     * @return The colour set for a category, or null when it is left at the default so the normal text colour is used
      */
     public Color colourFor(Category category) {
+        Color colour;
         switch (category) {
             case NPC:
-                return config.highlightNpcColor();
+                colour = config.highlightNpcColor();
+                break;
             case ITEM:
-                return config.highlightItemColor();
+                colour = config.highlightItemColor();
+                break;
             default:
-                return config.highlightOtherColor();
+                colour = config.highlightOtherColor();
+                break;
         }
+
+        boolean unset = colour == null || (colour.getRGB() & 0xFFFFFF) == (DialogueConfig.HIGHLIGHT_UNSET.getRGB() & 0xFFFFFF);
+        return unset ? null : colour;
     }
 
     /**

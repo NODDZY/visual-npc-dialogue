@@ -11,7 +11,8 @@ Visual NPC Dialogue shows NPC and Player dialogue overhead and in the chatbox.
 - Set separate overhead colors for NPCs and Player
 - Adjust how long overhead text stays visible, and optionally play long lines in timed chunks, with a gap, a flashing "more to come" indicator and an option to hold the dialogue until every chunk has shown
 - Colour the names of nearby NPCs, items you're carrying and other capitalised names such as places (each off until you pick a colour)
-- Hotkeys to replay the previous, next or current line of a conversation (unbound by default)
+- Optionally pace long lines yourself: space, clicking continue or the Next hotkey shows the next chunk
+- Previous / Next / Restart hotkeys to step through chunks and earlier lines while a dialogue is open (unbound by default)
 - Disable features during cutscenes (enabled by default)
 - Exclude NPCs by name in a list, with wildcard support
 - NPC [suffixes](https://oldschool.runescape.wiki/w/Suffixes) are omitted from chatbox dialogue

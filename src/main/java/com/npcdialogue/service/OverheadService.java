@@ -9,35 +9,41 @@ import net.runelite.api.Actor;
 import net.runelite.api.Client;
 
 import java.awt.Color;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.List;
 import java.util.Objects;
 import javax.inject.Inject;
 
 @Slf4j
 public class OverheadService {
+    // Player-paced chunks never time out, so the game's own overhead timer is kept topped up with this
+    private static final int HOLD_CYCLES = 100;
+
     private static class Playback {
         private final Actor actor;
         private final Color color;
-        private final Deque<String> pending;
+        private final List<String> chunks;
         private final boolean replay;
+        private boolean paced;
+        private int index;
         private String chunk;
         private String body;
-        private boolean more;
-        private boolean continued;
         private boolean inGap;
         private boolean rendered;
         private Color shownColor;
-        private int totalCycles;
+        private int elapsedCycles;
         private int remainingCycles;
 
-        private Playback(Actor actor, Color color, Deque<String> pending, boolean replay) {
+        private Playback(Actor actor, Color color, List<String> chunks, boolean replay, boolean paced) {
             this.actor = actor;
             this.color = color;
-            this.pending = pending;
+            this.chunks = chunks;
             this.replay = replay;
+            this.paced = paced;
+        }
+
+        private boolean hasMore() {
+            return index < chunks.size() - 1;
         }
     }
 
@@ -74,7 +80,77 @@ public class OverheadService {
      * Whether any overhead chunks of live dialogue are still waiting to be shown
      */
     public boolean hasUpcomingChunks() {
-        return active.stream().anyMatch(playback -> !playback.replay && (playback.inGap || !playback.pending.isEmpty()));
+        return active.stream().anyMatch(playback -> !playback.replay && (playback.inGap || playback.hasMore()));
+    }
+
+    /**
+     * Show the next chunk straight away
+     * @return false if there is none, because nothing is playing or it is on its last chunk
+     */
+    public boolean advance() {
+        Playback playback = current();
+        if (playback == null || !(playback.inGap || playback.hasMore())) {
+            return false;
+        }
+
+        showChunk(playback, playback.index + 1);
+        return true;
+    }
+
+    /**
+     * Show the chunk before the one being shown
+     * @return false if there is none, because nothing is playing or it is on its first chunk
+     */
+    public boolean back() {
+        Playback playback = current();
+        if (playback == null) {
+            return false;
+        }
+
+        // In a gap the previous chunk is the one that was just hidden
+        int target = playback.inGap ? playback.index : playback.index - 1;
+        if (target < 0) {
+            return false;
+        }
+
+        showChunk(playback, target);
+        return true;
+    }
+
+    /**
+     * Show the line again from its first chunk
+     * @return false if nothing is playing
+     */
+    public boolean restart() {
+        Playback playback = current();
+        if (playback == null) {
+            return false;
+        }
+
+        showChunk(playback, 0);
+        return true;
+    }
+
+    /**
+     * Let player-paced text that is on its last chunk fade out as usual once the dialogue has closed, and
+     * hide any that still has chunks left
+     */
+    public void releasePaced() {
+        active.removeIf(playback -> {
+            if (!playback.paced) {
+                return false;
+            }
+
+            if (playback.hasMore()) {
+                hide(playback.actor);
+                return true;
+            }
+
+            playback.paced = false;
+            playback.remainingCycles = Math.max(1, toCycles(config.overheadDurationMs()));
+            playback.actor.setOverheadCycle(playback.remainingCycles);
+            return false;
+        });
     }
 
     /**
@@ -87,23 +163,35 @@ public class OverheadService {
         active.clear();
     }
 
+    private Playback current() {
+        return active.isEmpty() ? null : active.get(active.size() - 1);
+    }
+
     private void play(Actor actor, Dialogue dialogue, Color color, boolean replay) {
         clear();
 
-        Deque<String> chunks = new ArrayDeque<>(ChunkUtils.chunk(dialogue.getText(), config.truncateOverheadText()));
+        List<String> chunks = new ArrayList<>(ChunkUtils.chunk(dialogue.getText(), config.truncateOverheadText()));
         if (chunks.isEmpty()) {
             return;
         }
 
-        Playback playback = new Playback(actor, color, chunks, replay);
+        Playback playback = new Playback(actor, color, chunks, replay, config.pacedChunks());
         active.add(playback);
-        show(playback);
+        showChunk(playback, 0);
     }
 
     /**
      * @return false once the final chunk has finished and playback is done
      */
     private boolean tick(Playback playback) {
+        playback.elapsedCycles++;
+
+        if (playback.paced) {
+            playback.actor.setOverheadCycle(HOLD_CYCLES);
+            render(playback);
+            return true;
+        }
+
         if (--playback.remainingCycles > 0) {
             if (!playback.inGap) {
                 render(playback);
@@ -112,17 +200,17 @@ public class OverheadService {
         }
 
         if (playback.inGap) {
-            show(playback);
+            showChunk(playback, playback.index + 1);
             return true;
         }
 
-        if (playback.pending.isEmpty()) {
+        if (!playback.hasMore()) {
             return false;
         }
 
-        int gap = Math.max(0, config.overheadChunkGap());
+        int gap = toCycles(config.overheadChunkGapMs());
         if (gap == 0) {
-            show(playback);
+            showChunk(playback, playback.index + 1);
             return true;
         }
 
@@ -132,18 +220,18 @@ public class OverheadService {
         return true;
     }
 
-    private void show(Playback playback) {
-        // Every chunk after the first carries on from the one before
-        playback.continued = playback.chunk != null;
-        playback.chunk = playback.pending.poll();
+    private void showChunk(Playback playback, int index) {
+        playback.index = index;
+        playback.chunk = playback.chunks.get(index);
         playback.body = highlightService.tag(playback.chunk, playback.color);
-        playback.more = !playback.pending.isEmpty();
         playback.inGap = false;
         playback.rendered = false;
-        playback.totalCycles = ChunkUtils.durationCycles(playback.chunk, config.overheadTimePerWord(), config.durationOverheadText());
-        playback.remainingCycles = playback.totalCycles;
+        playback.elapsedCycles = 0;
+        playback.remainingCycles = playback.paced
+            ? HOLD_CYCLES
+            : ChunkUtils.durationCycles(playback.chunk, toCycles(config.overheadTimePerWordMs()), toCycles(config.overheadDurationMs()));
 
-        playback.actor.setOverheadCycle(playback.totalCycles);
+        playback.actor.setOverheadCycle(playback.remainingCycles);
         render(playback);
     }
 
@@ -154,12 +242,12 @@ public class OverheadService {
      */
     private void render(Playback playback) {
         String indicator = config.overheadMoreText().trim();
-        boolean leading = playback.continued && !indicator.isEmpty();
-        boolean trailing = playback.more && !indicator.isEmpty();
+        boolean leading = playback.index > 0 && !indicator.isEmpty();
+        boolean trailing = playback.hasMore() && !indicator.isEmpty();
 
         Color indicatorColor = playback.color;
         if (leading || trailing) {
-            Color effect = config.overheadMoreEffect().colourAt(playback.totalCycles - playback.remainingCycles);
+            Color effect = config.overheadMoreEffect().colourAt(playback.elapsedCycles, config.overheadMoreColor(), config.overheadMoreColor2());
             if (effect != null) {
                 indicatorColor = effect;
             }
@@ -175,6 +263,13 @@ public class OverheadService {
         String text = (leading ? marker + " " : "") + playback.body + (trailing ? " " + marker : "");
 
         playback.actor.setOverheadText(text);
+    }
+
+    /**
+     * Settings are in milliseconds, whereas the game's overhead timer counts in 20ms client ticks
+     */
+    private static int toCycles(int milliseconds) {
+        return Math.max(0, milliseconds / DialogueConfig.MS_PER_CLIENT_TICK);
     }
 
     private static void hide(Actor actor) {

@@ -26,6 +26,9 @@ import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.util.HotkeyListener;
 import net.runelite.client.util.Text;
 
+import java.awt.event.KeyEvent;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.function.Supplier;
 import javax.inject.Inject;
 
@@ -39,6 +42,15 @@ import static net.runelite.api.gameval.VarbitID.CUTSCENE_STATUS;
 )
 public class DialoguePlugin extends Plugin {
     private static final int SCRIPT_CHAT_DIALOGUE = 600;
+    private static final int DIALOGUE_CLOSED_TICKS = 5;
+    private static final int[] CONTINUE_BUTTONS = {
+        InterfaceID.ChatLeft.CONTINUE,
+        InterfaceID.ChatRight.CONTINUE,
+        InterfaceID.ChatBoth.CONTINUE,
+        InterfaceID.Messagebox.CONTINUE,
+        InterfaceID.MessageboxTitled.CONTINUE,
+        InterfaceID.ObjectboxDouble.PAUSEBUTTON
+    };
 
     @Inject private Client client;
     @Inject private DialogueConfig config;
@@ -47,14 +59,18 @@ public class DialoguePlugin extends Plugin {
     @Inject private HighlightService highlightService;
     @Inject private KeyManager keyManager;
     @Inject private ClientThread clientThread;
+    @Inject private ConfigManager configManager;
 
     private NPC lastInteractedActor = null;
     private final ConversationHistory history = new ConversationHistory();
 
-    // Hotkeys fire on the AWT thread, so each hops onto the client thread before touching the game
-    private final HotkeyListener previousHotkey = replayHotkey(() -> config.replayPreviousKey(), history::previous);
-    private final HotkeyListener nextHotkey = replayHotkey(() -> config.replayNextKey(), history::next);
-    private final HotkeyListener currentHotkey = replayHotkey(() -> config.replayCurrentKey(), history::current);
+    // Read on the AWT thread by the hotkeys, written on the client thread each tick
+    private volatile boolean dialogueOpen = false;
+    private int dialogueClosedTicks = 0;
+
+    private final HotkeyListener previousHotkey = hotkey(() -> config.replayPreviousKey(), this::stepPrevious);
+    private final HotkeyListener nextHotkey = hotkey(() -> config.replayNextKey(), this::stepNext);
+    private final HotkeyListener restartHotkey = hotkey(() -> config.replayCurrentKey(), this::restartLine);
 
     @Provides
     DialogueConfig provideConfig(ConfigManager configManager) {
@@ -63,9 +79,11 @@ public class DialoguePlugin extends Plugin {
 
     @Override
     protected void startUp() {
+        migrateLegacySettings();
+
         keyManager.registerKeyListener(previousHotkey);
         keyManager.registerKeyListener(nextHotkey);
-        keyManager.registerKeyListener(currentHotkey);
+        keyManager.registerKeyListener(restartHotkey);
 
         // Containers that loaded before the plugin started will not fire a change event
         clientThread.invokeLater(() -> {
@@ -79,21 +97,123 @@ public class DialoguePlugin extends Plugin {
     protected void shutDown() {
         keyManager.unregisterKeyListener(previousHotkey);
         keyManager.unregisterKeyListener(nextHotkey);
-        keyManager.unregisterKeyListener(currentHotkey);
+        keyManager.unregisterKeyListener(restartHotkey);
 
+        dialogueOpen = false;
         clientThread.invoke(overheadService::clear);
         highlightService.clear();
         history.clear();
         lastInteractedActor = null;
     }
 
-    private HotkeyListener replayHotkey(Supplier<Keybind> keybind, Supplier<Dialogue> line) {
+    /**
+     * Time settings used to be counted in 20ms client ticks, which nobody could reason about, so they are now in
+     * milliseconds under new keys. Carry any value already saved over, then drop the old key.
+     */
+    private void migrateLegacySettings() {
+        Map<String, String> legacyKeys = new LinkedHashMap<>();
+        legacyKeys.put("durationOverheadText", "overheadDurationMs");
+        legacyKeys.put("overheadTimePerWord", "overheadTimePerWordMs");
+        legacyKeys.put("overheadChunkGap", "overheadChunkGapMs");
+
+        legacyKeys.forEach((legacyKey, key) -> {
+            String legacy = configManager.getConfiguration(DialogueConfig.CONFIG_GROUP, legacyKey);
+            if (legacy == null) {
+                return;
+            }
+
+            if (configManager.getConfiguration(DialogueConfig.CONFIG_GROUP, key) == null) {
+                try {
+                    configManager.setConfiguration(DialogueConfig.CONFIG_GROUP, key, Integer.parseInt(legacy.trim()) * DialogueConfig.MS_PER_CLIENT_TICK);
+                } catch (NumberFormatException e) {
+                    log.debug("Ignoring unreadable legacy setting {}: {}", legacyKey, legacy);
+                }
+            }
+            configManager.unsetConfiguration(DialogueConfig.CONFIG_GROUP, legacyKey);
+        });
+    }
+
+    /**
+     * A hotkey that only does anything while a dialogue box is open. The key press is consumed then, so for
+     * example an arrow key does not also turn the camera, and is left alone the rest of the time.
+     * Hotkeys fire on the AWT thread, so the action hops onto the client thread before touching the game.
+     */
+    private HotkeyListener hotkey(Supplier<Keybind> keybind, Runnable action) {
         return new HotkeyListener(keybind) {
             @Override
+            public void keyPressed(KeyEvent event) {
+                if (dialogueOpen && keybind.get().matches(event)) {
+                    event.consume();
+                }
+                super.keyPressed(event);
+            }
+
+            @Override
             public void hotkeyPressed() {
-                clientThread.invoke(() -> replay(line.get()));
+                clientThread.invoke(() -> {
+                    if (dialogueOpen) {
+                        action.run();
+                    }
+                });
             }
         };
+    }
+
+    /**
+     * Previous hotkey: the chunk before this one, then the line before this one
+     */
+    private void stepPrevious() {
+        if (!overheadService.back()) {
+            replay(history.previous());
+        }
+    }
+
+    /**
+     * Next hotkey: the next chunk, then the next line when replaying older ones, then continue the dialogue
+     */
+    private void stepNext() {
+        if (overheadService.advance()) {
+            return;
+        }
+
+        Dialogue next = history.next();
+        if (next != null) {
+            replay(next);
+        } else if (config.nextContinues()) {
+            continueDialogue();
+        }
+    }
+
+    private void restartLine() {
+        if (!overheadService.restart()) {
+            replay(history.current());
+        }
+    }
+
+    /**
+     * Presses "Click here to continue" once, as if it had been clicked
+     */
+    private void continueDialogue() {
+        Widget button = findContinueButton();
+        if (button == null) {
+            return;
+        }
+
+        client.menuAction(button.getIndex(), button.getId(), MenuAction.WIDGET_CONTINUE, 0, -1, "Continue", "");
+    }
+
+    /**
+     * @return The "Click here to continue" button of whichever dialogue box is open, or null if there is none
+     */
+    private Widget findContinueButton() {
+        for (int id : CONTINUE_BUTTONS) {
+            Widget button = client.getWidget(id);
+            if (button != null && !button.isHidden()) {
+                return button;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -159,9 +279,14 @@ public class DialoguePlugin extends Plugin {
         }
     }
 
+    /**
+     * Whether a box with a continue button is open: NPC and player speech, but also two-speaker boxes and
+     * plain message boxes, which this plugin does not copy but the hotkeys can still continue
+     */
     private boolean isDialogueVisible() {
         return client.getWidget(InterfaceID.ChatLeft.UNIVERSE) != null
-            || client.getWidget(InterfaceID.ChatRight.UNIVERSE) != null;
+            || client.getWidget(InterfaceID.ChatRight.UNIVERSE) != null
+            || findContinueButton() != null;
     }
 
     /**
@@ -223,12 +348,20 @@ public class DialoguePlugin extends Plugin {
 
     @Subscribe
     public void onMenuOptionClicked(MenuOptionClicked event) {
-        if (event.getMenuAction() == MenuAction.WIDGET_CONTINUE
-            && config.holdUntilChunksPlayed()
-            && overheadService.hasUpcomingChunks()
-            && isDialogueVisible()) {
-            event.consume();
-            return;
+        if (event.getMenuAction() == MenuAction.WIDGET_CONTINUE && isDialogueVisible()) {
+            if ((config.holdUntilChunksPlayed() || config.pacedChunks()) && overheadService.hasUpcomingChunks()) {
+                event.consume();
+                // Player-paced chunks use the continue press to show the next chunk instead
+                if (config.pacedChunks()) {
+                    overheadService.advance();
+                }
+                return;
+            }
+
+            // The line has been read, so the text above the head has done its job
+            if (config.hideOverheadOnContinue()) {
+                overheadService.clear();
+            }
         }
 
         switch (event.getMenuAction()) {
@@ -267,6 +400,15 @@ public class DialoguePlugin extends Plugin {
     @Subscribe
     public void onClientTick(ClientTick event) {
         overheadService.onClientTick();
+
+        boolean open = isDialogueVisible();
+        dialogueOpen = open;
+        dialogueClosedTicks = open ? 0 : dialogueClosedTicks + 1;
+
+        // Brief gaps between one line and the next are not a close, so wait a few ticks
+        if (dialogueClosedTicks == DIALOGUE_CLOSED_TICKS) {
+            overheadService.releasePaced();
+        }
     }
 
     @Subscribe
