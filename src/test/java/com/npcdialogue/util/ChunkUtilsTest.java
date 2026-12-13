@@ -4,8 +4,10 @@ import org.junit.Test;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 public class ChunkUtilsTest {
     @Test
@@ -66,17 +68,31 @@ public class ChunkUtilsTest {
     }
 
     @Test
-    public void shortFinalPieceTakesWordsFromPreviousPiece() {
+    public void longSentenceIsBalancedRatherThanFilledGreedily() {
+        // 14 four-letter words are 69 characters. Filling greedily to 40 would give 8 words then 6, so aim for 7 and 7
         assertEquals(
-            Arrays.asList("aaa bbb ccc ddd", "eee fff ggg", "hhh iii jjj"),
-            ChunkUtils.chunk("aaa bbb ccc ddd eee fff ggg hhh iii jjj", 15)
+            Arrays.asList("fine good nice kind wise calm cool", "dull easy fast gold hard idle just"),
+            ChunkUtils.chunk("fine good nice kind wise calm cool dull easy fast gold hard idle just", 40)
         );
     }
 
     @Test
-    public void shortFinalPieceIsMergedWhenPreviousCannotSpare() {
+    public void everyBalancedPieceKeepsTheMinimumWords() {
+        String text = "aaa bbb ccc ddd eee fff ggg hhh iii jjj";
+        List<String> chunks = ChunkUtils.chunk(text, 15);
+
+        assertEquals(3, chunks.size());
+        for (String chunk : chunks) {
+            assertTrue(chunk, chunk.split(" ").length >= ChunkUtils.MIN_WORDS);
+        }
+        assertEquals(text, String.join(" ", chunks));
+    }
+
+    @Test
+    public void fewWordsMeansFewerPiecesRatherThanADanglingOne() {
+        // Three pieces would leave one under 3 words, so two even ones, even though both run over the maximum
         assertEquals(
-            Arrays.asList("one two three", "four five six seven eight"),
+            Arrays.asList("one two three four", "five six seven eight"),
             ChunkUtils.chunk("one two three four five six seven eight", 15)
         );
     }

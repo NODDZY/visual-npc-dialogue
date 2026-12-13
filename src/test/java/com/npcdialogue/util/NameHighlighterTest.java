@@ -164,6 +164,50 @@ public class NameHighlighterTest {
     }
 
     @Test
+    public void stageDirectionsBetweenAsterisksAreOtherNames() {
+        assertEquals(
+            Arrays.asList("Got any ", "[OTHER:*hic*]", " wine?"),
+            describe(NameHighlighter.segment("Got any *hic* wine?", NONE, NONE, true))
+        );
+        assertEquals(
+            Arrays.asList("[OTHER:*cough*]", " well ", "[OTHER:*sigh*]"),
+            describe(NameHighlighter.segment("*cough* well *sigh*", NONE, NONE, true))
+        );
+    }
+
+    @Test
+    public void stageDirectionsHoldTheNamesInsideThem() {
+        assertEquals(
+            Arrays.asList("[OTHER:*waves at Aubury*]", " Hello"),
+            describe(NameHighlighter.segment("*waves at Aubury* Hello", Collections.singletonList("Aubury"), NONE, true))
+        );
+    }
+
+    @Test
+    public void stageDirectionsAreOffUnlessOtherNamesAre() {
+        assertEquals(
+            Collections.singletonList("Got any *hic* wine?"),
+            describe(NameHighlighter.segment("Got any *hic* wine?", NONE, NONE, false))
+        );
+    }
+
+    @Test
+    public void asterisksAroundSpacesAreNotAStageDirection() {
+        assertEquals(
+            Collections.singletonList("That is 5 * 3 * 2"),
+            describe(NameHighlighter.segment("That is 5 * 3 * 2", NONE, NONE, true))
+        );
+    }
+
+    @Test
+    public void aCapitalAfterAStageDirectionStartsASentence() {
+        assertEquals(
+            Arrays.asList("[OTHER:*hic*]", " Hello there"),
+            describe(NameHighlighter.segment("*hic* Hello there", NONE, NONE, true))
+        );
+    }
+
+    @Test
     public void segmentsJoinBackToTheOriginalText() {
         String text = "Bring Aubury some rune essence, and tell Aubury I said hi.";
         String joined = NameHighlighter.segment(text, Collections.singletonList("Aubury"), Collections.singletonList("rune essence"))

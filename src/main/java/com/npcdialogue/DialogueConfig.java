@@ -70,7 +70,7 @@ public interface DialogueConfig extends Config {
     @ConfigItem(
         keyName = "truncateOverheadText",
         name = "Split long overhead lines",
-        description = "Split overhead lines longer than this into chunks, shown one after another<br>Breaks at the end of sentences where it can, and never leaves fewer than 3 words on their own<br>0 shows each line whole",
+        description = "Split overhead lines longer than this into chunks, shown one after another<br>Breaks at the end of sentences where it can, splits a long sentence into evenly sized chunks, and never leaves fewer than 3 words on their own<br>0 shows each line whole",
         position = 6
     )
     default int truncateOverheadText() {
@@ -310,8 +310,8 @@ public interface DialogueConfig extends Config {
     @Alpha
     @ConfigItem(
         keyName = "highlightOtherColor",
-        name = "Place / other name colour",
-        description = "Colour for other capitalised names in the middle of a sentence, such as places like Varrock<br>A name starting a sentence is skipped unless it is two or more words<br>Leave as the default yellow to keep the normal text colour",
+        name = "Other",
+        description = "Colour for other capitalised names in the middle of a sentence, such as places, stage directions.<br>Leave as the default yellow to keep the normal text colour",
         section = SECTION_HIGHLIGHTS,
         position = 453
     )

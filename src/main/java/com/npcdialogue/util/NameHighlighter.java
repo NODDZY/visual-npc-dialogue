@@ -46,7 +46,13 @@ public final class NameHighlighter {
     private static final Pattern CAPITALISED_RUN = Pattern.compile(
         BOUNDARY_BEFORE + CAPITALISED_WORD + "(?: " + CAPITALISED_WORD + ")*" + BOUNDARY_AFTER);
 
-    private static final String SENTENCE_ENDS = ".!?…";
+    // Text between asterisks is a stage direction, such as *hic*. Neither asterisk touches a space, so a lone
+    // "5 * 3 * 2" is not one.
+    private static final Pattern STAGE_DIRECTION = Pattern.compile(
+        BOUNDARY_BEFORE + "\\*(?![\\s*])[^*]*[^*\\s]\\*" + BOUNDARY_AFTER);
+
+    // A stage direction ends like a sentence does, so a capital after one is the start of the next
+    private static final String SENTENCE_ENDS = ".!?…*";
     private static final String OPENING_PUNCTUATION = "\"'“‘([";
 
     private static final class Match {
@@ -78,9 +84,10 @@ public final class NameHighlighter {
     /**
      * Split text into plain and highlighted segments. NPC names must match case exactly, as they are proper
      * nouns, whereas item names match any case as dialogue usually writes them in lower case.
-     * Other names are capitalised words in the middle of a sentence, which catches places such as Varrock. At the
-     * start of a sentence every word is capitalised, so only a run of two or more words counts there.
-     * Where matches overlap, NPCs win over items and items over other names.
+     * Other names are capitalised words in the middle of a sentence, which catches places such as Varrock, and
+     * stage directions between asterisks such as *hic*. At the start of a sentence every word is capitalised, so
+     * only a run of two or more words counts there. A stage direction wins over anything inside it, and
+     * otherwise NPCs win over items and items over other names.
      * @param text Dialogue text, without colour tags
      * @param npcNames NPC names to look for
      * @param itemNames Item names to look for
@@ -89,10 +96,14 @@ public final class NameHighlighter {
      */
     public static List<Segment> segment(String text, Collection<String> npcNames, Collection<String> itemNames, boolean otherNames) {
         List<Match> candidates = new ArrayList<>();
+        // Stage directions go first so one holds any names inside it as a single block
+        if (otherNames) {
+            collectStageDirections(text, candidates);
+        }
         collect(text, npcNames, Category.NPC, 0, candidates);
         collect(text, itemNames, Category.ITEM, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE, candidates);
         if (otherNames) {
-            collectOther(text, candidates);
+            collectCapitalisedNames(text, candidates);
         }
 
         // Candidates were gathered in priority order, so the first of any overlapping pair is the one to keep
@@ -150,7 +161,14 @@ public final class NameHighlighter {
         }
     }
 
-    private static void collectOther(String text, List<Match> matches) {
+    private static void collectStageDirections(String text, List<Match> matches) {
+        Matcher matcher = STAGE_DIRECTION.matcher(text);
+        while (matcher.find()) {
+            matches.add(new Match(matcher.start(), matcher.end(), Category.OTHER));
+        }
+    }
+
+    private static void collectCapitalisedNames(String text, List<Match> matches) {
         Matcher matcher = CAPITALISED_RUN.matcher(text);
         while (matcher.find()) {
             if (matcher.group().length() < MIN_NAME_LENGTH) {
