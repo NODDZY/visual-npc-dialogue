@@ -1,6 +1,7 @@
 package com.npcdialogue.service;
 
 import com.npcdialogue.DialogueConfig;
+import com.npcdialogue.model.Chunk;
 import com.npcdialogue.model.Dialogue;
 import com.npcdialogue.util.ChunkUtils;
 import com.npcdialogue.util.ColourUtils;
@@ -22,7 +23,7 @@ public class OverheadService {
     private static class Playback {
         private final Actor actor;
         private final Color color;
-        private final List<String> chunks;
+        private final List<Chunk> chunks;
         private final boolean replay;
         private boolean paced;
         private int index;
@@ -34,7 +35,7 @@ public class OverheadService {
         private int elapsedCycles;
         private int remainingCycles;
 
-        private Playback(Actor actor, Color color, List<String> chunks, boolean replay, boolean paced) {
+        private Playback(Actor actor, Color color, List<Chunk> chunks, boolean replay, boolean paced) {
             this.actor = actor;
             this.color = color;
             this.chunks = chunks;
@@ -170,7 +171,7 @@ public class OverheadService {
     private void play(Actor actor, Dialogue dialogue, Color color, boolean replay) {
         clear();
 
-        List<String> chunks = new ArrayList<>(ChunkUtils.chunk(dialogue.getText(), config.truncateOverheadText()));
+        List<Chunk> chunks = new ArrayList<>(ChunkUtils.split(dialogue.getText(), config.truncateOverheadText()));
         if (chunks.isEmpty()) {
             return;
         }
@@ -222,7 +223,7 @@ public class OverheadService {
 
     private void showChunk(Playback playback, int index) {
         playback.index = index;
-        playback.chunk = playback.chunks.get(index);
+        playback.chunk = playback.chunks.get(index).getText();
         playback.body = highlightService.tag(playback.chunk, playback.color);
         playback.inGap = false;
         playback.rendered = false;
@@ -236,14 +237,15 @@ public class OverheadService {
     }
 
     /**
-     * Sets the overhead text, with the more indicator shown before a chunk that continues on from the last and
-     * after one with more to follow. Only the indicator is tinted by the effect, and the actor is only touched
+     * Sets the overhead text, with the more indicator shown at the end of a chunk that cuts a sentence short and
+     * at the start of the chunk that finishes it. Only the indicator is tinted by the effect, and the actor is only touched
      * when its colour changes.
      */
     private void render(Playback playback) {
         String indicator = config.overheadMoreText().trim();
-        boolean leading = playback.index > 0 && !indicator.isEmpty();
-        boolean trailing = playback.hasMore() && !indicator.isEmpty();
+        // Only where one sentence is cut across chunks, not between sentences
+        boolean leading = playback.index > 0 && playback.chunks.get(playback.index - 1).isSplitSentence() && !indicator.isEmpty();
+        boolean trailing = playback.chunks.get(playback.index).isSplitSentence() && !indicator.isEmpty();
 
         Color indicatorColor = playback.color;
         if (leading || trailing) {

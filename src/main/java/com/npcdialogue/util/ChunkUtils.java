@@ -1,10 +1,13 @@
 package com.npcdialogue.util;
 
+import com.npcdialogue.model.Chunk;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 public final class ChunkUtils {
     // A chunk with fewer words than this is merged into a neighbour rather than shown alone
@@ -24,25 +27,37 @@ public final class ChunkUtils {
      * slightly over {@code maxLength} to avoid leaving words dangling.
      * @param text Text to split
      * @param maxLength Maximum characters per chunk, 0 or less disables splitting
-     * @return Ordered chunks, empty if there is no text
+     * @return Ordered chunk text, empty if there is no text
      */
     public static List<String> chunk(String text, int maxLength) {
+        return split(text, maxLength).stream().map(Chunk::getText).collect(Collectors.toList());
+    }
+
+    /**
+     * Like {@link #chunk(String, int)}, but also says which chunks end part way through a sentence
+     * @return Ordered chunks, empty if there is no text
+     */
+    public static List<Chunk> split(String text, int maxLength) {
         if (text == null || text.trim().isEmpty()) {
             return Collections.emptyList();
         }
 
         String trimmed = text.trim();
         if (maxLength <= 0) {
-            return Collections.singletonList(trimmed);
+            return Collections.singletonList(new Chunk(trimmed, false));
         }
 
-        List<String> chunks = new ArrayList<>();
+        List<Chunk> chunks = new ArrayList<>();
         StringBuilder current = new StringBuilder();
 
         for (String sentence : SENTENCE_BREAK.split(trimmed)) {
             if (sentence.length() > maxLength) {
                 flush(current, chunks);
-                chunks.addAll(splitWords(sentence, maxLength));
+
+                List<String> pieces = splitWords(sentence, maxLength);
+                for (int i = 0; i < pieces.size(); i++) {
+                    chunks.add(new Chunk(pieces.get(i), i < pieces.size() - 1));
+                }
                 continue;
             }
 
@@ -149,26 +164,31 @@ public final class ChunkUtils {
     }
 
     /**
-     * Merge any chunk with too few words into the chunk before it, or the one after it for the first chunk
+     * Merge any chunk with too few words into the chunk before it, or the one after it for the first chunk.
+     * A merged chunk ends where its later half did, so it is split part way through a sentence only if that was.
      */
-    private static List<String> mergeShort(List<String> chunks) {
-        List<String> merged = new ArrayList<>();
+    private static List<Chunk> mergeShort(List<Chunk> chunks) {
+        List<Chunk> merged = new ArrayList<>();
 
-        for (String chunk : chunks) {
-            if (!merged.isEmpty() && wordCount(chunk) < MIN_WORDS) {
+        for (Chunk chunk : chunks) {
+            if (!merged.isEmpty() && wordCount(chunk.getText()) < MIN_WORDS) {
                 int last = merged.size() - 1;
-                merged.set(last, merged.get(last) + " " + chunk);
+                merged.set(last, join(merged.get(last), chunk));
             } else {
                 merged.add(chunk);
             }
         }
 
-        if (merged.size() > 1 && wordCount(merged.get(0)) < MIN_WORDS) {
-            merged.set(1, merged.get(0) + " " + merged.get(1));
+        if (merged.size() > 1 && wordCount(merged.get(0).getText()) < MIN_WORDS) {
+            merged.set(1, join(merged.get(0), merged.get(1)));
             merged.remove(0);
         }
 
         return merged;
+    }
+
+    private static Chunk join(Chunk first, Chunk second) {
+        return new Chunk(first.getText() + " " + second.getText(), second.isSplitSentence());
     }
 
     private static int wordCount(String text) {
@@ -176,9 +196,9 @@ public final class ChunkUtils {
         return trimmed.isEmpty() ? 0 : WHITESPACE.split(trimmed).length;
     }
 
-    private static void flush(StringBuilder current, List<String> chunks) {
+    private static void flush(StringBuilder current, List<Chunk> chunks) {
         if (current.length() > 0) {
-            chunks.add(current.toString());
+            chunks.add(new Chunk(current.toString(), false));
             current.setLength(0);
         }
     }

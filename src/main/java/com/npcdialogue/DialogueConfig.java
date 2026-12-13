@@ -223,7 +223,7 @@ public interface DialogueConfig extends Config {
 
     @ConfigSection(
             name = "More indicator",
-            description = "Marks a chunk that carries on from, or leads into, another",
+            description = "Marks where a long sentence is cut across two chunks",
             position = 420,
             closedByDefault = true
     )
@@ -232,7 +232,7 @@ public interface DialogueConfig extends Config {
     @ConfigItem(
         keyName = "overheadMoreText",
         name = "Indicator text",
-        description = "Shown before and after a chunk that carries on, such as ...<br>Leave blank for none",
+        description = "Shown at the end of a chunk that cuts a sentence short, and at the start of the chunk that finishes it, such as ...<br>Not shown between sentences<br>Leave blank for none",
         section = SECTION_INDICATOR,
         position = 421
     )
