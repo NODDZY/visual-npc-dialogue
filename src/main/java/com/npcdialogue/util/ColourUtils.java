@@ -8,10 +8,10 @@ public final class ColourUtils {
     private ColourUtils() {}
 
     /**
-     * Wrap text in a colour tag, leaving it untouched for the game's default (yellow) overhead colour
+     * Wrap text in a colour tag, yellow is the game default so it is left as is
      * @param text Text to colour
-     * @param color Colour to apply, null or yellow leaves the text as is
-     * @return Text with a closed colour tag around it
+     * @param color Colour to use, null or yellow leaves text as is
+     * @return text wrapped in a colour tag
      */
     public static String wrap(String text, Color color) {
         if (color == null || color.equals(Color.YELLOW) || text.isEmpty()) {

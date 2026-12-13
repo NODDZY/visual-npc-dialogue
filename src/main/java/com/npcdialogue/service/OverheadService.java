@@ -17,7 +17,7 @@ import javax.inject.Inject;
 
 @Slf4j
 public class OverheadService {
-    // Player-paced chunks never time out, so the game's own overhead timer is kept topped up with this
+    // Overhead timer refill for paced chunks, as they never time out
     private static final int HOLD_CYCLES = 100;
 
     private static class Playback {
@@ -55,7 +55,7 @@ public class OverheadService {
     private final List<Playback> active = new ArrayList<>();
 
     /**
-     * @param replay Whether this is a replay of an earlier line, which never holds up the dialogue
+     * @param replay Whether this is a replay, which doesn't block continuing
      */
     public void setOverheadTextNpc(Actor npc, Dialogue dialogue, boolean replay) {
         play(npc, dialogue, config.npcOverheadColor(), replay);
@@ -71,22 +71,22 @@ public class OverheadService {
     }
 
     /**
-     * Advances chunk playback, called once per client tick (20ms)
+     * Advance chunk playback, called every client tick (20ms)
      */
     public void onClientTick() {
         active.removeIf(playback -> !tick(playback));
     }
 
     /**
-     * Whether any overhead chunks of live dialogue are still waiting to be shown
+     * Whether live dialogue still has chunks left to show
      */
     public boolean hasUpcomingChunks() {
         return active.stream().anyMatch(playback -> !playback.replay && (playback.inGap || playback.hasMore()));
     }
 
     /**
-     * Show the next chunk straight away
-     * @return false if there is none, because nothing is playing or it is on its last chunk
+     * Show the next chunk
+     * @return false if nothing is playing or it is on the last chunk
      */
     public boolean advance() {
         Playback playback = current();
@@ -99,8 +99,8 @@ public class OverheadService {
     }
 
     /**
-     * Show the chunk before the one being shown
-     * @return false if there is none, because nothing is playing or it is on its first chunk
+     * Show the previous chunk
+     * @return false if nothing is playing or it is on the first chunk
      */
     public boolean back() {
         Playback playback = current();
@@ -108,7 +108,7 @@ public class OverheadService {
             return false;
         }
 
-        // In a gap the previous chunk is the one that was just hidden
+        // In a gap the previous chunk is the one just hidden
         int target = playback.inGap ? playback.index : playback.index - 1;
         if (target < 0) {
             return false;
@@ -119,7 +119,7 @@ public class OverheadService {
     }
 
     /**
-     * Show the line again from its first chunk
+     * Show the line again from the first chunk
      * @return false if nothing is playing
      */
     public boolean restart() {
@@ -133,8 +133,8 @@ public class OverheadService {
     }
 
     /**
-     * Let player-paced text that is on its last chunk fade out as usual once the dialogue has closed, and
-     * hide any that still has chunks left
+     * Release paced text once the dialogue closes
+     * The last chunk fades out as usual, any other is hidden
      */
     public void releasePaced() {
         active.removeIf(playback -> {
@@ -155,7 +155,7 @@ public class OverheadService {
     }
 
     /**
-     * Hides any overhead text being played and drops queued chunks
+     * Hide overhead text and drop queued chunks
      */
     public void clear() {
         for (Playback playback : active) {
@@ -182,7 +182,7 @@ public class OverheadService {
     }
 
     /**
-     * @return false once the final chunk has finished and playback is done
+     * @return false once the last chunk has finished
      */
     private boolean tick(Playback playback) {
         playback.elapsedCycles++;
@@ -237,13 +237,12 @@ public class OverheadService {
     }
 
     /**
-     * Sets the overhead text, with the more indicator shown at the end of a chunk that cuts a sentence short and
-     * at the start of the chunk that finishes it. Only the indicator is tinted by the effect, and the actor is only touched
-     * when its colour changes.
+     * Set the overhead text, adding the more indicator where a sentence is split across chunks
+     * Only the indicator is tinted by the effect, and the actor is only updated when the colour changes
      */
     private void render(Playback playback) {
         String indicator = config.overheadMoreText().trim();
-        // Only where one sentence is cut across chunks, not between sentences
+        // Only where a sentence is split, not between sentences
         boolean leading = playback.index > 0 && playback.chunks.get(playback.index - 1).isSplitSentence() && !indicator.isEmpty();
         boolean trailing = playback.chunks.get(playback.index).isSplitSentence() && !indicator.isEmpty();
 
@@ -268,7 +267,7 @@ public class OverheadService {
     }
 
     /**
-     * Settings are in milliseconds, whereas the game's overhead timer counts in 20ms client ticks
+     * Settings are in ms, the overhead timer counts 20ms client ticks
      */
     private static int toCycles(int milliseconds) {
         return Math.max(0, milliseconds / DialogueConfig.MS_PER_CLIENT_TICK);

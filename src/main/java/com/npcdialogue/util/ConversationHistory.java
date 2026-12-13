@@ -6,8 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The lines of the current conversation, with a cursor to step back and forward through them.
- * A conversation is everything said with one NPC. When a different NPC speaks, it starts afresh.
+ * Lines of the current conversation, with a cursor to step through them
+ * A different NPC speaking starts a new conversation
  */
 public class ConversationHistory {
     static final int MAX_LINES = 50;
@@ -17,7 +17,7 @@ public class ConversationHistory {
     private int cursor = -1;
 
     /**
-     * Add a line as the latest, moving the cursor to it
+     * Add a line and move the cursor to it
      */
     public void record(Dialogue dialogue) {
         if (dialogue.getType() == Dialogue.Type.NPC) {
@@ -35,23 +35,23 @@ public class ConversationHistory {
     }
 
     /**
-     * @return The line under the cursor, or null if there are none
+     * @return line at the cursor, null if there are none
      */
     public Dialogue current() {
         return cursor < 0 ? null : lines.get(cursor);
     }
 
     /**
-     * Move back a line
-     * @return The earlier line, or null if already at the first
+     * Move the cursor back
+     * @return earlier line, null if already at the first
      */
     public Dialogue previous() {
         return cursor <= 0 ? null : lines.get(--cursor);
     }
 
     /**
-     * Move forward a line
-     * @return The later line, or null if already at the latest
+     * Move the cursor forward
+     * @return later line, null if already at the latest
      */
     public Dialogue next() {
         return cursor < 0 || cursor >= lines.size() - 1 ? null : lines.get(++cursor);

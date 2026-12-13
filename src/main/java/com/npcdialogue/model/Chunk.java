@@ -3,15 +3,14 @@ package com.npcdialogue.model;
 import lombok.Value;
 
 /**
- * A piece of a line of dialogue to show on its own
+ * A piece of dialogue shown on its own
  */
 @Value
 public class Chunk {
     String text;
 
     /**
-     * Whether a sentence was cut part way through at the end of this chunk, so the next chunk carries it on.
-     * False when the chunk ends where a sentence does.
+     * Whether the chunk ends part way through a sentence, so the next chunk carries it on
      */
     boolean splitSentence;
 }

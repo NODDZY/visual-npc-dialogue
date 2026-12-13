@@ -10,32 +10,31 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 public final class ChunkUtils {
-    // A chunk with fewer words than this is merged into a neighbour rather than shown alone
+    // Chunks need at least this many words, shorter ones merge into a neighbour
     static final int MIN_WORDS = 3;
-    // How much worse a piece running over the maximum is than one that is merely off balance
+    // Penalty weight for a piece going over the max length
     private static final double OVERFLOW_WEIGHT = 10;
 
-    // Whitespace following sentence-ending punctuation, including ellipses
+    // Whitespace after sentence-ending punctuation
     private static final Pattern SENTENCE_BREAK = Pattern.compile("(?<=[.!?…])\\s+");
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
     private ChunkUtils() {}
 
     /**
-     * Split text into chunks, breaking on sentence ends first and on words only when a sentence is too long.
-     * Chunks are never shorter than {@link #MIN_WORDS} words unless the whole text is, so a chunk may run
-     * slightly over {@code maxLength} to avoid leaving words dangling.
+     * Split text into chunks on sentence ends, then on words if a sentence is too long
+     * A chunk can run over the max length to avoid chunks under {@link #MIN_WORDS} words
      * @param text Text to split
-     * @param maxLength Maximum characters per chunk, 0 or less disables splitting
-     * @return Ordered chunk text, empty if there is no text
+     * @param maxLength Max characters per chunk, 0 to disable splitting
+     * @return chunk text, empty if there is no text
      */
     public static List<String> chunk(String text, int maxLength) {
         return split(text, maxLength).stream().map(Chunk::getText).collect(Collectors.toList());
     }
 
     /**
-     * Like {@link #chunk(String, int)}, but also says which chunks end part way through a sentence
-     * @return Ordered chunks, empty if there is no text
+     * Same as {@link #chunk(String, int)} but flags chunks that end part way through a sentence
+     * @return chunks, empty if there is no text
      */
     public static List<Chunk> split(String text, int maxLength) {
         if (text == null || text.trim().isEmpty()) {
@@ -75,21 +74,19 @@ public final class ChunkUtils {
     }
 
     /**
-     * How long a chunk should stay visible
-     * @param chunk Chunk being displayed
-     * @param timePerWord Client ticks each word is shown for
-     * @param minCycles Minimum client ticks to show the chunk for
-     * @return Client ticks to display the chunk for
+     * How long a chunk should show for
+     * @param chunk Chunk being shown
+     * @param timePerWord Client ticks each word adds
+     * @param minCycles Minimum client ticks to show for
+     * @return client ticks to show the chunk for
      */
     public static int durationCycles(String chunk, int timePerWord, int minCycles) {
         return Math.max(minCycles, wordCount(chunk) * timePerWord);
     }
 
     /**
-     * Split a long sentence on word boundaries into evenly sized pieces, so 100 characters becomes about 50 and
-     * 50 rather than 80 and 20. The number of pieces is the fewest that fit in {@code maxLength}, or fewer if there
-     * are not enough words to give every piece {@link #MIN_WORDS}. The breaks are then chosen to keep the pieces
-     * as close in length as possible, with a heavy penalty for any piece going over {@code maxLength}.
+     * Split a long sentence into even pieces on word boundaries, e.g. 100 chars splits ~50/50 rather than 80/20
+     * Uses the fewest pieces that fit the max length, each with at least {@link #MIN_WORDS} words
      */
     private static List<String> splitWords(String sentence, int maxLength) {
         String[] words = WHITESPACE.split(sentence);
@@ -99,15 +96,15 @@ public final class ChunkUtils {
             return Collections.singletonList(String.join(" ", words));
         }
 
-        // lengthBefore[i] is the characters taken by words[0..i) with a space after each
+        // Characters taken by the words before index i, including spaces
         int[] lengthBefore = new int[count + 1];
         for (int i = 0; i < count; i++) {
             lengthBefore[i + 1] = lengthBefore[i] + words[i].length() + 1;
         }
         double ideal = (lengthBefore[count] - 1) / (double) pieces;
 
-        // cost[p][j] is the best total cost of splitting the first j words into p pieces, and
-        // start[p][j] is where the last of those pieces begins
+        // cost[p][j] is the best cost of splitting the first j words into p pieces
+        // start[p][j] is the index the last of those pieces starts at
         double[][] cost = new double[pieces + 1][count + 1];
         int[][] start = new int[pieces + 1][count + 1];
         for (double[] row : cost) {
@@ -146,7 +143,7 @@ public final class ChunkUtils {
     }
 
     /**
-     * How many pieces filling each as far as it will go takes, which is the fewest that can fit
+     * How many pieces are needed filling each up to the max length
      */
     private static int greedyPieceCount(String[] words, int maxLength) {
         int pieces = 1;
@@ -164,8 +161,8 @@ public final class ChunkUtils {
     }
 
     /**
-     * Merge any chunk with too few words into the chunk before it, or the one after it for the first chunk.
-     * A merged chunk ends where its later half did, so it is split part way through a sentence only if that was.
+     * Merge chunks under the minimum words into the previous chunk, or the next for the first
+     * A merged chunk keeps the split flag of its later half
      */
     private static List<Chunk> mergeShort(List<Chunk> chunks) {
         List<Chunk> merged = new ArrayList<>();

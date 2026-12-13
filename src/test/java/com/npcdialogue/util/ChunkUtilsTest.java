@@ -71,7 +71,7 @@ public class ChunkUtilsTest {
 
     @Test
     public void longSentenceIsBalancedRatherThanFilledGreedily() {
-        // 14 four-letter words are 69 characters. Filling greedily to 40 would give 8 words then 6, so aim for 7 and 7
+        // 14 four-letter words (69 chars) split 7/7 rather than 8/6
         assertEquals(
             Arrays.asList("fine good nice kind wise calm cool", "dull easy fast gold hard idle just"),
             ChunkUtils.chunk("fine good nice kind wise calm cool dull easy fast gold hard idle just", 40)
@@ -92,7 +92,7 @@ public class ChunkUtilsTest {
 
     @Test
     public void fewWordsMeansFewerPiecesRatherThanADanglingOne() {
-        // Three pieces would leave one under 3 words, so two even ones, even though both run over the maximum
+        // 3 pieces would leave one under 3 words, so 2 even pieces that run over the max
         assertEquals(
             Arrays.asList("one two three four", "five six seven eight"),
             ChunkUtils.chunk("one two three four five six seven eight", 15)
@@ -141,7 +141,7 @@ public class ChunkUtilsTest {
 
     @Test
     public void aMergedChunkIsMarkedOnlyIfItsLaterHalfWas() {
-        // "Hi." is merged forwards into the first piece of the cut sentence, which is still cut at its end
+        // "Hi." merges forwards into the cut sentence, so it is still marked as split
         assertEquals(
             Arrays.asList(true, false),
             splitFlags("Hi. fine good nice kind wise calm cool dull easy fast gold hard idle just", 40)

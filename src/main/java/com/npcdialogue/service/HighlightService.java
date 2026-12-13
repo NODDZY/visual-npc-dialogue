@@ -24,8 +24,8 @@ import javax.inject.Inject;
 import javax.inject.Singleton;
 
 /**
- * Finds NPC and item names in dialogue using what the client already knows: the NPCs nearby and the items
- * in your inventory, equipment and bank. Names are only looked up when a line or chunk is shown, never per frame.
+ * Finds NPC and item names in dialogue from what the client knows: nearby NPCs and items in your inventory, equipment and bank
+ * Only looked up when a chunk is shown
  */
 @Singleton
 public class HighlightService {
@@ -33,11 +33,11 @@ public class HighlightService {
     @Inject private ItemManager itemManager;
     @Inject private DialogueConfig config;
 
-    // Item names per container, rebuilt only when that container changes
+    // Item names per container, rebuilt when the container changes
     private final Map<Integer, Set<String>> itemNames = new HashMap<>();
 
     /**
-     * Refresh the item names held in a container, ignoring containers that are not tracked
+     * Refresh the item names in a container, ignores containers that are not tracked
      */
     public void refresh(int containerId, ItemContainer container) {
         if (containerId != InventoryID.INV && containerId != InventoryID.WORN && containerId != InventoryID.BANK) {
@@ -77,7 +77,7 @@ public class HighlightService {
     }
 
     /**
-     * @return The colour set for a category, or null when it is left at the default so the normal text colour is used
+     * @return colour set for the category, null if left at the default so the text colour is used
      */
     public Color colourFor(Category category) {
         Color colour;
@@ -98,10 +98,10 @@ public class HighlightService {
     }
 
     /**
-     * Colour text for the overhead, highlighting names. Each segment is wrapped on its own because a closing
-     * colour tag resets to the default colour rather than restoring an outer one.
-     * @param text Dialogue text, without colour tags
-     * @param base Normal overhead colour, used for plain text and for names whose colour is unset
+     * Colour text with highlighted names
+     * Each segment is wrapped separately as a closing tag resets to the default colour
+     * @param text Dialogue text without colour tags
+     * @param base Text colour, used for plain text and names with no colour set
      */
     public String tag(String text, Color base) {
         StringBuilder tagged = new StringBuilder();

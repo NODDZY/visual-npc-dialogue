@@ -3,8 +3,8 @@ package com.npcdialogue.model;
 import java.awt.Color;
 
 /**
- * Approximations of the RuneScape chat colour effects, driven by tinting the overhead text each client tick.
- * The client API cannot set the real effects, only the text.
+ * Flash and glow colour effects like the chat ones, done by tinting the overhead text each client tick
+ * The client API can only set the text, not the real effects
  */
 public enum OverheadEffect {
     NONE("None", false),
@@ -18,9 +18,9 @@ public enum OverheadEffect {
     GLOW_2("Glow 2", true, 0xFF0000, 0xFF00FF, 0x0000FF, 0x00FFFF),
     GLOW_3("Glow 3", true, 0xFFFFFF, 0x00FF00, 0x00FFFF);
 
-    // Client ticks (20ms) each flash colour is held for, which is half a second
+    // Client ticks (20ms) each flash colour shows for
     static final int FLASH_CYCLES = 25;
-    // Client ticks taken to blend from one glow colour to the next, which is 0.8 seconds
+    // Client ticks to blend to the next glow colour
     static final int GLOW_CYCLES = 40;
 
     private final String displayName;
@@ -41,8 +41,8 @@ public enum OverheadEffect {
     }
 
     /**
-     * An effect using colours chosen in the settings
-     * @param solid Whether it stays on the first colour rather than moving to the second
+     * An effect using colours from the settings
+     * @param solid Whether to stay on the first colour
      */
     OverheadEffect(String displayName, boolean smooth, boolean custom, boolean solid) {
         this.displayName = displayName;
@@ -53,18 +53,18 @@ public enum OverheadEffect {
     }
 
     /**
-     * @param elapsedCycles Client ticks since the chunk was shown
-     * @return Colour to tint the text with, or null when there is no effect or it needs the chosen colours of {@link #colourAt(int, Color, Color)}
+     * @param elapsedCycles Client ticks since the chunk showed
+     * @return colour to tint with, null for no effect or custom effects (see {@link #colourAt(int, Color, Color)})
      */
     public Color colourAt(int elapsedCycles) {
         return pick(palette, smooth, elapsedCycles);
     }
 
     /**
-     * @param elapsedCycles Client ticks since the chunk was shown
-     * @param first First colour chosen in the settings, used by the "your colour" effects
-     * @param second Second colour chosen in the settings, which they flash or glow to
-     * @return Colour to tint the text with, or null when there is no effect
+     * @param elapsedCycles Client ticks since the chunk showed
+     * @param first First colour from the settings
+     * @param second Second colour from the settings
+     * @return colour to tint with, null for no effect
      */
     public Color colourAt(int elapsedCycles, Color first, Color second) {
         if (!custom) {

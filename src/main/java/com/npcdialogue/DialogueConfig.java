@@ -8,12 +8,12 @@ import java.awt.*;
 @ConfigGroup(DialogueConfig.CONFIG_GROUP)
 public interface DialogueConfig extends Config {
     String CONFIG_GROUP = "visualnpcdialogue";
-    // How long the game's overhead timer counts in, which time settings are converted into
+    // Overhead timer ticks every 20ms, settings are converted to this
     int MS_PER_CLIENT_TICK = 20;
-    // Highlight colours left at this slightly darker yellow are treated as unset, so names keep the normal text colour
+    // Highlight colours left at this yellow count as unset, so names use the text colour
     Color HIGHLIGHT_UNSET = new Color(0xFEFF00);
 
-    // Top level: what to show, and how long lines are handled
+    // Top level
 
     @ConfigItem(
         keyName = "disableDialogueDuringCutscene",
@@ -174,7 +174,7 @@ public interface DialogueConfig extends Config {
         return 2000;
     }
 
-    // Chunk behaviour
+    // Chunks
 
     @ConfigSection(
             name = "Timed chunks",

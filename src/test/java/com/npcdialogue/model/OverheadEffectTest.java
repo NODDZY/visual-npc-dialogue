@@ -40,7 +40,7 @@ public class OverheadEffectTest {
 
     @Test
     public void effectsAreSlowEnoughToSee() {
-        // 50 client ticks make a second: a colour should hold for a good fraction of one, and a fade for most of one
+        // 50 client ticks is 1 second, make sure effects are slow enough to see
         assertTrue(FLASH_CYCLES >= 20);
         assertTrue(GLOW_CYCLES >= 30);
     }
