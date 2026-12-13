@@ -79,8 +79,8 @@ public interface DialogueConfig extends Config {
 
     @ConfigItem(
         keyName = "pacedChunks",
-        name = "Step through chunks yourself",
-        description = "Keep each chunk up until you move on, instead of timing out<br>Space, clicking continue or the Next hotkey shows the next chunk, and the dialogue only continues after the last one<br>The Timed chunks settings are ignored",
+        name = "Paced chunks",
+        description = "Show the next chunk when you continue, instead of on a timer",
         position = 7
     )
     default boolean pacedChunks() {
@@ -89,8 +89,8 @@ public interface DialogueConfig extends Config {
 
     @ConfigItem(
         keyName = "hideOverheadOnContinue",
-        name = "Hide when continued",
-        description = "Hide the overhead text as soon as you continue the dialogue, instead of letting it fade out<br>Applies to clicking, space and the Next hotkey",
+        name = "Hide on continue",
+        description = "Hide overhead text when you continue",
         position = 8
     )
     default boolean hideOverheadOnContinue() {
@@ -178,7 +178,7 @@ public interface DialogueConfig extends Config {
 
     @ConfigSection(
             name = "Timed chunks",
-            description = "How chunks are timed when you are not stepping through them yourself",
+            description = "Chunk timings, when not paced",
             position = 400,
             closedByDefault = true
     )
@@ -189,7 +189,7 @@ public interface DialogueConfig extends Config {
     @ConfigItem(
         keyName = "overheadTimePerWordMs",
         name = "Time per word",
-        description = "Extra time each word adds to a chunk<br>A short chunk still shows for the Display time",
+        description = "Time each word adds to a chunk",
         section = SECTION_TIMING,
         position = 401
     )
@@ -201,8 +201,8 @@ public interface DialogueConfig extends Config {
     @Units(Units.MILLISECONDS)
     @ConfigItem(
         keyName = "overheadChunkGapMs",
-        name = "Gap between chunks",
-        description = "How long the text disappears for between chunks<br>0 switches straight to the next chunk",
+        name = "Chunk gap",
+        description = "Time the text is hidden between chunks",
         section = SECTION_TIMING,
         position = 402
     )
@@ -212,8 +212,8 @@ public interface DialogueConfig extends Config {
 
     @ConfigItem(
         keyName = "holdUntilChunksPlayed",
-        name = "Block continue until shown",
-        description = "Ignore continue presses until the last chunk has appeared, so none are skipped<br>Stepping through chunks yourself already does this",
+        name = "Hold dialogue",
+        description = "Prevent next dialogue until every chunk has played",
         section = SECTION_TIMING,
         position = 403
     )
@@ -223,7 +223,7 @@ public interface DialogueConfig extends Config {
 
     @ConfigSection(
             name = "More indicator",
-            description = "Marks where a long sentence is cut across two chunks",
+            description = "Marks where a sentence is split",
             position = 420,
             closedByDefault = true
     )
@@ -232,7 +232,7 @@ public interface DialogueConfig extends Config {
     @ConfigItem(
         keyName = "overheadMoreText",
         name = "Indicator text",
-        description = "Shown at the end of a chunk that cuts a sentence short, and at the start of the chunk that finishes it, such as ...<br>Not shown between sentences<br>Leave blank for none",
+        description = "Text shown where a sentence is split",
         section = SECTION_INDICATOR,
         position = 421
     )
@@ -243,7 +243,7 @@ public interface DialogueConfig extends Config {
     @ConfigItem(
         keyName = "overheadMoreEffect",
         name = "Indicator effect",
-        description = "Colour effect on the indicator. The \"your colour\" options use the two colours below.<br>Only the indicator changes colour, not the text",
+        description = "Colour effect for the indicator",
         section = SECTION_INDICATOR,
         position = 422
     )
@@ -253,8 +253,8 @@ public interface DialogueConfig extends Config {
 
     @ConfigItem(
         keyName = "overheadMoreColor",
-        name = "Indicator colour",
-        description = "First colour for the \"your colour\" effects<br>The default is the blue of \"Click here to continue\"",
+        name = "Indicator colour 1",
+        description = "First colour for the custom effects",
         section = SECTION_INDICATOR,
         position = 423
     )
@@ -264,8 +264,8 @@ public interface DialogueConfig extends Config {
 
     @ConfigItem(
         keyName = "overheadMoreColor2",
-        name = "Indicator second colour",
-        description = "Second colour, which flash swaps to and glow fades to<br>Solid ignores it",
+        name = "Indicator colour 2",
+        description = "Second colour for the custom flash and glow",
         section = SECTION_INDICATOR,
         position = 424
     )
@@ -277,7 +277,7 @@ public interface DialogueConfig extends Config {
 
     @ConfigSection(
             name = "Highlights",
-            description = "Colour names mentioned in dialogue, in the chatbox and overhead",
+            description = "Colour names in dialogue",
             position = 450,
             closedByDefault = true
     )
@@ -286,8 +286,8 @@ public interface DialogueConfig extends Config {
     @Alpha
     @ConfigItem(
         keyName = "highlightNpcColor",
-        name = "NPC name colour",
-        description = "Colour for the names of NPCs nearby<br>Leave as the default yellow to keep the normal text colour",
+        name = "NPC",
+        description = "Colour for nearby NPC names<br>Leave as the default yellow to keep the normal text colour",
         section = SECTION_HIGHLIGHTS,
         position = 451
     )
@@ -298,7 +298,7 @@ public interface DialogueConfig extends Config {
     @Alpha
     @ConfigItem(
         keyName = "highlightItemColor",
-        name = "Item name colour",
+        name = "Item",
         description = "Colour for items in your inventory, equipment and bank<br>Leave as the default yellow to keep the normal text colour",
         section = SECTION_HIGHLIGHTS,
         position = 452
@@ -321,7 +321,7 @@ public interface DialogueConfig extends Config {
 
     @ConfigSection(
             name = "Hotkeys",
-            description = "Step through dialogue from the keyboard<br>These only work while a dialogue box is open, and the key does nothing else then<br>Bind a key with Ctrl or Alt so it doesn't clash with typing",
+            description = "Only work while a dialogue is open",
             position = 480,
             closedByDefault = true
     )
@@ -329,8 +329,8 @@ public interface DialogueConfig extends Config {
 
     @ConfigItem(
         keyName = "replayPreviousKey",
-        name = "Previous chunk / line",
-        description = "Show the previous chunk, or the previous line when already on the first chunk",
+        name = "Previous",
+        description = "Show the previous chunk, then the previous line",
         section = SECTION_HOTKEYS,
         position = 481
     )
@@ -340,8 +340,8 @@ public interface DialogueConfig extends Config {
 
     @ConfigItem(
         keyName = "replayNextKey",
-        name = "Next chunk / line",
-        description = "Show the next chunk, then the next line when replaying earlier ones, then continue the dialogue",
+        name = "Next",
+        description = "Show the next chunk, then the next line",
         section = SECTION_HOTKEYS,
         position = 482
     )
@@ -352,7 +352,7 @@ public interface DialogueConfig extends Config {
     @ConfigItem(
         keyName = "replayCurrentKey",
         name = "Restart line",
-        description = "Show the current line again from its first chunk",
+        description = "Show the current line from the start",
         section = SECTION_HOTKEYS,
         position = 483
     )
@@ -362,8 +362,8 @@ public interface DialogueConfig extends Config {
 
     @ConfigItem(
         keyName = "nextContinues",
-        name = "Next key continues dialogue",
-        description = "When there is nothing left to show, the Next key also presses \"Click here to continue\" for you<br>One key press sends one continue",
+        name = "Next continues",
+        description = "Continue the dialogue when there is nothing left to show",
         section = SECTION_HOTKEYS,
         position = 484
     )

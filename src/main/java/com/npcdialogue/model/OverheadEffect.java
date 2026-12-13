@@ -8,15 +8,15 @@ import java.awt.Color;
  */
 public enum OverheadEffect {
     NONE("None", false),
-    SOLID_CUSTOM("Solid (your colour)", false, true, true),
-    FLASH_CUSTOM("Flash (your two colours)", false, true, false),
-    GLOW_CUSTOM("Glow (your two colours)", true, true, false),
-    FLASH_1("Flash 1 (red / yellow)", false, 0xFF0000, 0xFFFF00),
-    FLASH_2("Flash 2 (cyan / blue)", false, 0x00FFFF, 0x0000FF),
-    FLASH_3("Flash 3 (dark green / green)", false, 0x008000, 0x00FF00),
-    GLOW_1("Glow 1 (red, yellow, green, cyan)", true, 0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF),
-    GLOW_2("Glow 2 (red, magenta, blue, cyan)", true, 0xFF0000, 0xFF00FF, 0x0000FF, 0x00FFFF),
-    GLOW_3("Glow 3 (white, green, cyan)", true, 0xFFFFFF, 0x00FF00, 0x00FFFF);
+    SOLID_CUSTOM("Custom solid", false, true, true),
+    FLASH_CUSTOM("Custom flash", false, true, false),
+    GLOW_CUSTOM("Custom glow", true, true, false),
+    FLASH_1("Flash 1", false, 0xFF0000, 0xFFFF00),
+    FLASH_2("Flash 2", false, 0x00FFFF, 0x0000FF),
+    FLASH_3("Flash 3", false, 0x008000, 0x00FF00),
+    GLOW_1("Glow 1", true, 0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF),
+    GLOW_2("Glow 2", true, 0xFF0000, 0xFF00FF, 0x0000FF, 0x00FFFF),
+    GLOW_3("Glow 3", true, 0xFFFFFF, 0x00FF00, 0x00FFFF);
 
     // Client ticks (20ms) each flash colour is held for, which is half a second
     static final int FLASH_CYCLES = 25;
